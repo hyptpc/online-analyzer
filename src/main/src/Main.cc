@@ -271,7 +271,10 @@ Main::run()
       g_unpacker.initialize();
       for ( ; !g_unpacker.eof(); ++g_unpacker ){
 	//debug::ObjectCounter::Check();
+	// JsRootUpdater serves http requests in between (nogui_main.cc)
+	TThread::Lock();
 	int ret = process_event();
+	TThread::UnLock();
 	if( ret!=0 ){
 	  std::cout << "#D2 analyzer::process_event() return " << ret << std::endl;
 	  break;
