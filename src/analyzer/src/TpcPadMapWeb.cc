@@ -90,6 +90,8 @@ Initialize(TH1* adc2d, TH1* tdc2d, TH1* hit2d, TH1* thre2d)
     m.h->SetMinimum(poly->GetMinimumStored());
     m.h->SetMaximum(poly->GetMaximumStored());
     gHttp.Register(m.h, kFolder);
+    // JSROOT gets the TH2Poly as this proxy (PolyLightSniffer)
+    gHttp.AddPolyProxy(poly, m.h, TString(kFolder) + "/" + names[i]);
     g_maps.push_back(m);
     if(!geom) geom = poly;
   }
@@ -107,6 +109,7 @@ Initialize(TH1* adc2d, TH1* tdc2d, TH1* hit2d, TH1* thre2d)
     return;
   }
   gHttp.AddLocation("tpcmap/", dir);
+  gHttp.SetPolyLightScript("tpcmap/polylight.mjs");
   std::cout << "#D tpcweb::Initialize() light TPC pad maps at"
             << " /tpcmap/tpc_padmap.html" << std::endl;
 }

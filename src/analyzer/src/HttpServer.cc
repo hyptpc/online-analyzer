@@ -17,11 +17,13 @@
 #include <TTimeStamp.h>
 
 #include "HttpServer.hh"
+#include "PolyLightSniffer.hh"
 #include "K18Tracking.hh"
 
 //_____________________________________________________________________________
 HttpServer::HttpServer()
   : m_server(0),
+    m_sniffer(0),
     m_port(8080)
 {
 }
@@ -58,6 +60,11 @@ HttpServer::Open()
 {
   //  m_server = new THttpServer(Form("http:%d?loopback?thrds=5", m_port));
   m_server = new THttpServer(Form("http:%d;noglobal", m_port));
+  // light TH2Poly for JSROOT; replaces the default TRootSnifferFull before
+  // anything is registered ("noglobal" as above)
+  m_sniffer = new PolyLightSniffer("sniff");
+  m_sniffer->SetScanGlobalDir(kFALSE);
+  m_server->SetSniffer(m_sniffer);
   m_server->Restrict("/", "allow=all");
   m_server->SetReadOnly(kTRUE);
   //  m_server->SetReadOnly(kFALSE);
@@ -73,6 +80,7 @@ HttpServer::Open()
 void
 HttpServer::Begin()
 {
+  if(m_sniffer) m_sniffer->Setup(m_server);
   m_server->SetTimer(100);
   m_server->SetItemField("/","_monitoring","3000");
 }
@@ -105,6 +113,8 @@ HttpServer::MakePs(Int_t run_number)
     }
   }
   std::cout << "#D HttpServer::MakePs() open " << ps_path << std::endl;
+  // canvases are not streamed by PolyLightSniffer while they are painted
+  std::lock_guard<std::mutex> lock(PolyLightSniffer::Mutex());
   {
     TCanvas c1("cps", "cps", 700, 500);
     TText text;
@@ -212,4 +222,18 @@ void
 HttpServer::SetItemField(TString dir, TString key, TString val)
 {
   m_server->SetItemField(dir, key, val);
+}
+
+//_____________________________________________________________________________
+void
+HttpServer::AddPolyProxy(TH2Poly* poly, TH1D* proxy, TString proxy_item)
+{
+  if(m_sniffer) m_sniffer->AddProxy(poly, proxy, proxy_item.Data());
+}
+
+//_____________________________________________________________________________
+void
+HttpServer::SetPolyLightScript(TString url)
+{
+  if(m_sniffer) m_sniffer->SetScript(url.Data());
 }

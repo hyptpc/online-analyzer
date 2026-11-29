@@ -48,7 +48,7 @@ root_glibs		:= $(shell $(root_config) --glibs)
 #root_libs		:= $(shell $(root_config) --new --libs)
 #root_glibs		:= $(shell $(root_config) --new --glibs)
 
-root_glibs	+= -lRHTTP
+root_glibs	+= -lRHTTP -lRHTTPSniff
 
 # for TEveBrowser
 root_glibs += \
