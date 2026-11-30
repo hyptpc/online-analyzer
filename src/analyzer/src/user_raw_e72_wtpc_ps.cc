@@ -912,11 +912,10 @@ process_event( void )
 	  hodoMan.GetTime(cid_bh2, plid, seg, kU, tdcu, bh2ut);
 	  hodoMan.GetTime(cid_bh2, plid, seg, kD, tdcd, bh2dt);
 	  Double_t bh2mt = (bh2ut + bh2dt)/2.;
-	  t0 = bh2mt;
-	  if (TMath::Abs(t0) > TMath::Abs(bh2mt)) {
-	    hodoMan.GetTime(cid_bh2, plid, seg, 2, 0, ofs);
-	    t0 = bh2ut;
-	  }
+	  // t0 = BH2 hit closest to time 0 (offset stays the fixed 10 ns:
+	  // the HDPRM BH2 offsets are 0 and the BTOF cuts assume 10 ns)
+	  if (TMath::Abs(bh2mt) < TMath::Abs(t0))
+	    t0 = bh2mt;
 	}
       }
     }

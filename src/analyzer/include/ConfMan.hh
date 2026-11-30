@@ -58,6 +58,8 @@ public:
   void initializeXTMapMan();
   void initializeTransferMatrixMan();
   void initializeK18Tracking();
+  // CoBo clock phase check (TpcCoboClock), optional key "TPCPRM:"
+  void initializeTpcCoboClock();
   void initializeFieldMan();
   
 private:

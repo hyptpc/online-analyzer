@@ -47,6 +47,7 @@
 #include "FieldMan.hh"
 #include "K18Tracking.hh"
 #include "TpcPadMapWeb.hh"
+#include "TpcCoboClock.hh"
 #include "DCLocalTrack.hh"
 #include "EventAnalyzer.hh"
 #include "RawData.hh"
@@ -159,6 +160,7 @@ process_begin( const std::vector<std::string>& argv )
   ConfMan::getInstance().initializeTransferMatrixMan();
   ConfMan::getInstance().initializeK18Tracking();
   ConfMan::getInstance().initializeFieldMan();
+  ConfMan::getInstance().initializeTpcCoboClock();
   // gROOT->SetBatch(kTRUE);
   gStyle->SetOptStat(1110);
   gStyle->SetTitleW(.4);
@@ -214,6 +216,8 @@ process_begin( const std::vector<std::string>& argv )
   gHttp.Register(gHist.createEventDisplay());
 
   gHttp.Register(gHist.createBcOutTracking());
+  // CoBo clock phase: TPC hit y - RK y vs COBO clock
+  gHttp.Register(tpcclk::CreateHists());
 
   
   if(0 != gHist.setHistPtr(hptr_array)){ return -1; }
@@ -234,6 +238,7 @@ process_begin( const std::vector<std::string>& argv )
   gHttp.Register(http::TPCFADCAGET());
   gHttp.Register(http::TPCRMSASAD());
   gHttp.Register(http::TPCTHRE());
+  gHttp.Register(tpcclk::Canvas());
   gHttp.Register(http::SHS2D_EVT());
   gHttp.Register(http::SHS2D_HITPATTERN());
 
@@ -679,6 +684,7 @@ process_event( void )
 
   // TPC -----------------------------------------------------------
   
+  tpcclk::ClearHits();
   {
     if(cobo_data_size > 0){
       static const Int_t k_device   = gUnpacker.get_device_id( "TPC" );
@@ -808,6 +814,8 @@ process_event( void )
 
 	  if( max_adc - mean <= 0 ) continue;
 	  hit_aget[asad][aget]++;
+	  // pads for the CoBo clock check (filled after the beam tracking)
+	  tpcclk::AddHit( layer, ch, pad, fadc, mean );
 
 	  hptr_array[tpca_id]->Fill( max_adc - mean );
 	  hptr_array[tpct_id]->Fill( loc_max );
@@ -956,11 +964,10 @@ process_event( void )
 	  hodoMan.GetTime(cid_bh2, plid, seg, kU, tdcu, bh2ut);
 	  hodoMan.GetTime(cid_bh2, plid, seg, kD, tdcd, bh2dt);
 	  Double_t bh2mt = (bh2ut + bh2dt)/2.;
-	  t0 = bh2mt;
-	  if (TMath::Abs(t0) > TMath::Abs(bh2mt)) {
-	    hodoMan.GetTime(cid_bh2, plid, seg, 2, 0, ofs);
-	    t0 = bh2ut;
-	  }
+	  // t0 = BH2 hit closest to time 0 (offset stays the fixed 10 ns:
+	  // the HDPRM BH2 offsets are 0 and the BTOF cuts assume 10 ns)
+	  if (TMath::Abs(bh2mt) < TMath::Abs(t0))
+	    t0 = bh2mt;
 	}
       }
     }
@@ -1088,6 +1095,8 @@ process_event( void )
     // the straight BcOut line below is drawn only without the field map
     static const Int_t tpcbp_rk_id = gHist.getSequentialID(kTPC, 2, kHitPat);
     k18::UpdateEventDisplay(dcAna, hptr_array[tpcbp_rk_id]);
+    // CoBo clock phase check with the RK beam line
+    tpcclk::Fill(dcAna, hptr_array);
 
     if(!FieldMan::GetInstance().IsReady()){
       for (const auto& track : tracks) {

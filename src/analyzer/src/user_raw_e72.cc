@@ -1218,11 +1218,10 @@ process_event( void )
 	    hodoMan.GetTime(cid_bh2, plid, seg, kU, tdcu, bh2ut);
 	    hodoMan.GetTime(cid_bh2, plid, seg, kD, tdcd, bh2dt);
 	    Double_t bh2mt = (bh2ut + bh2dt)/2.;
-	    t0 = bh2mt;
-	    if (TMath::Abs(t0) > TMath::Abs(bh2mt)) {
-	      hodoMan.GetTime(cid_bh2, plid, seg, 2, 0, ofs);
-	      t0 = bh2ut;
-	    }
+	    // t0 = BH2 hit closest to time 0 (offset stays the fixed 10 ns:
+	    // the HDPRM BH2 offsets are 0 and the BTOF cuts assume 10 ns)
+	    if (TMath::Abs(bh2mt) < TMath::Abs(t0))
+	      t0 = bh2mt;
 	  }
 	}
       }
@@ -1243,8 +1242,12 @@ process_event( void )
 	    Double_t mt = (bhttu+bhttd)/2.;
 	    Double_t btof = mt-(t0+ofs);
 	    btof0 = btof;
-	    hptr_array[btof_id]->Fill(btof);
-	    hptr_array[btof_id+1]->Fill(btof,adc_bac);
+	    // BTOF histograms only for BH2 multiplicity 1 (as BH2_Multi:
+	    // segments with U&D in the BH2_TDC window)
+	    if(hit_seg_map[k_d_bh2].size() == 1){
+	      hptr_array[btof_id]->Fill(btof);
+	      hptr_array[btof_id+1]->Fill(btof,adc_bac);
+	    }
 	    
 	  }// if (tdc)
 	}// if (nhit)
@@ -1351,11 +1354,14 @@ process_event( void )
   const double btof_cut1 = gUser.GetParameter("BTOF", 0);
   const double btof_cut2 = gUser.GetParameter("BTOF_Cut", 0);
 
+  // Pi / K by beam TOF only for BH2 multiplicity 1 (as the BTOF histogram),
+  // otherwise kAll (not in the Pi / K histograms)
+  const bool bh2_single = hit_seg_map[gUnpacker.get_device_id("BH2")].size() == 1;
   int btof_p = kAll;
-  if(btof0 > btof_cut2){
+  if(bh2_single && btof0 > btof_cut2){
     btof_p = kPi;
   }
-  else if(btof0 < btof_cut2 && btof0 > btof_cut1){
+  else if(bh2_single && btof0 < btof_cut2 && btof0 > btof_cut1){
     btof_p = kKaon;
   }
 
