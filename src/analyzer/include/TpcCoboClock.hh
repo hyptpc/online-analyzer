@@ -16,7 +16,7 @@ class TList;
 //_____________________________________________________________________________
 // CoBo clock phase check (online version of the offline
 // TPCEventAnalyzer::FillCoBoClockTime, ...ResY_vs_ClockTime_CoBo#):
-// TPC pad hit y (drift time) - RK beam y at the pad z, vs the CoBo clock
+// TPC pad hit y (drift time) - RK beam y at the pad z, vs the CoBo clock time
 // time (COBO TDC), per CoBo.
 //  - pad hit time: FADC peak with a 3-point sub-bucket interpolation
 //    (no pulse fit, no TPCPOS correction, hit level only)
@@ -25,8 +25,8 @@ class TList;
 //    values ct = (tb - 84)*80, y = (ct + 1289.75)*0.055 are used)
 //  - clock: earliest COBO leading in the COBO_TDC window,
 //    (tdc - 1.541e6)*(-9.765625e-4) ns (offline HodoParam_tpchit_test)
-//  - "Raw": ct + clock (no phase step), "Corr": ct + PhaseShift(clock)
-//    with the TPCPRM CoBo parameters (= the offline TPCHit time)
+//  - y from ct + clock without the CoBo phase step (offline "RawClock"):
+//    the 80 ns phase step shows up as a ~4.4 mm residual step
 namespace tpcclk
 {
 // call in process_begin after the TPC pad helper and DCGEO

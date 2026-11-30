@@ -682,6 +682,24 @@ process_event( void )
   } //SCH
   
 
+  { // COBO (clock TDC), as user_raw_e72.cc
+    static const Int_t k_device = gUnpacker.get_device_id("COBO");
+    static const Int_t k_tdc    = gUnpacker.get_data_id("COBO", "leading");
+    static const Int_t hit_id   = gHist.getSequentialID(kCOBO, 0, kHitPat, 0);
+    static const Int_t mul_id   = gHist.getSequentialID(kCOBO, 0, kMulti, 0);
+    const Int_t n_seg = 8;
+    Int_t multiplicity = 0;
+    for(Int_t seg=0; seg<n_seg; ++seg){
+      const Int_t n = gUnpacker.get_entries(k_device, 0, seg, 0, k_tdc);
+      if(n == 0) continue;
+      // first leading only (as user_raw_e72.cc)
+      hptr_array[gHist.getSequentialID(kCOBO, 0, kTDC, seg+1)]->Fill(gUnpacker.get(k_device, 0, seg, 0, k_tdc, 0));
+      hptr_array[hit_id]->Fill(seg);
+      ++multiplicity;
+    }
+    hptr_array[mul_id]->Fill(multiplicity);
+  } // COBO
+
   // TPC -----------------------------------------------------------
   
   tpcclk::ClearHits();

@@ -56,10 +56,6 @@ const Double_t kResMax  = 20.;                    // [mm]
 // TPCPRM per pad (index = pad id 0-origin)
 struct PadParam { Double_t t0, tg, y0, vd; };
 std::vector<PadParam> g_pad;
-// CoBo phase shift: cclk = clk + p0*Freq((clk - p1)/p2)
-struct CoboParam { Bool_t ok; Double_t p0, p1, p2; };
-CoboParam g_cobo[NumOfCoBo] = {};
-Bool_t g_cobo_ok = false;
 
 struct PadHit { Int_t layer, row, pad; Double_t tb; };
 std::vector<PadHit> g_hits;
@@ -74,13 +70,6 @@ CoBoId(Int_t layer, Int_t row)
   case 5: return (72 <= row && row <= 119) ? 1 : 0;
   default: return layer/4;
   }
-}
-
-//_____________________________________________________________________________
-Double_t
-PhaseShift(const CoboParam& c, Double_t clk)
-{
-  return clk + c.p0*TMath::Freq((clk - c.p1)/c.p2);
 }
 
 //_____________________________________________________________________________
@@ -139,11 +128,9 @@ void
 Initialize(const std::string& tpcprm_file)
 {
   g_pad.assign(NumOfPadTPC, {84., 80., -1289.74909055, 0.055});
-  g_cobo_ok = false;
-  for(auto& c : g_cobo) c = {false, 0., 0., 1.};
   if(tpcprm_file.empty()){
     std::cout << "#D tpcclk::Initialize() no TPCPRM in the conf:"
-              << " typical time/Y parameters, no CoBo phase correction"
+              << " typical time/Y parameters"
               << std::endl;
     return;
   }
@@ -153,22 +140,14 @@ Initialize(const std::string& tpcprm_file)
               << std::endl;
     return;
   }
-  Int_t n_t = 0, n_y = 0, n_c = 0;
+  Int_t n_t = 0, n_y = 0;
   std::string line;
   while(std::getline(ifs, line)){
     if(line.empty() || line[0] == '#') continue;
     std::istringstream iss(line);
     Int_t layer, row, aty;
-    Double_t p0, p1, p2 = 1.;
+    Double_t p0, p1;
     if(!(iss >> layer >> row >> aty >> p0 >> p1)) continue;
-    iss >> p2;
-    if(aty == 3){
-      if(0 <= layer && layer < NumOfCoBo){
-        g_cobo[layer] = {true, p0, p1, p2};
-        ++n_c;
-      }
-      continue;
-    }
     if(aty != 1 && aty != 2) continue;
     if(layer < 0 || layer >= NumOfLayersTPC) continue;
     const Int_t pad = gTpcPad.GetPadId(layer, row);
@@ -176,9 +155,8 @@ Initialize(const std::string& tpcprm_file)
     if(aty == 1){ g_pad[pad].t0 = p0; g_pad[pad].tg = p1; ++n_t; }
     else        { g_pad[pad].y0 = p0; g_pad[pad].vd = p1; ++n_y; }
   }
-  g_cobo_ok = (n_c == NumOfCoBo);
   std::cout << "#D tpcclk::Initialize() " << tpcprm_file << " : TDC " << n_t
-            << ", Y " << n_y << ", CoBo " << n_c << " entries" << std::endl;
+            << ", Y " << n_y << " entries" << std::endl;
 }
 
 //_____________________________________________________________________________
@@ -190,14 +168,7 @@ CreateHists()
   top->SetName("TPC_CoBoClock");
   for(Int_t c=0; c<NumOfCoBo; ++c){
     top->Add(gHist.createTH2(HistMaker::getUniqueID(kTPC, 9, kResid, c+1),
-                             Form("TPC_ResY_vs_Clock_CoBo%d_Raw", c),
-                             kNbinClk, kClkMin, kClkMax,
-                             kNbinRes, -kResMax, kResMax,
-                             "Clock Time [ns]", "Hit Y - RK Y [mm]"));
-  }
-  for(Int_t c=0; c<NumOfCoBo; ++c){
-    top->Add(gHist.createTH2(HistMaker::getUniqueID(kTPC, 9, kResid, c+11),
-                             Form("TPC_ResY_vs_Clock_CoBo%d_Corr", c),
+                             Form("TPC_ResY_vs_Clock_CoBo%d", c),
                              kNbinClk, kClkMin, kClkMax,
                              kNbinRes, -kResMax, kResMax,
                              "Clock Time [ns]", "Hit Y - RK Y [mm]"));
@@ -223,16 +194,10 @@ TCanvas*
 Canvas()
 {
   auto c1 = new TCanvas("TPCCoBoClock", "TPCCoBoClock");
-  c1->Divide(4, 5);
-  for(Int_t i=0; i<2*NumOfCoBo; ++i){
-    c1->cd(i+1);
-    const Int_t ch = (i < NumOfCoBo) ? i+1 : i - NumOfCoBo + 11;
-    if(auto h = GHist::get(HistMaker::getUniqueID(kTPC, 9, kResid, ch)))
-      h->Draw("colz");
-  }
-  for(Int_t i=0; i<3; ++i){
-    c1->cd(2*NumOfCoBo + i + 1);
-    if(auto h = GHist::get(HistMaker::getUniqueID(kTPC, 9, kResid, 21+i)))
+  c1->Divide(4, 2);
+  for(Int_t c=0; c<NumOfCoBo; ++c){
+    c1->cd(c+1);
+    if(auto h = GHist::get(HistMaker::getUniqueID(kTPC, 9, kResid, c+1)))
       h->Draw("colz");
   }
   return c1;
@@ -307,14 +272,7 @@ Fill(const DCAnalyzer& dcAna, std::vector<TH1*>& hptr_array)
     const Double_t ct = (h.tb - pp.t0)*pp.tg;
     const Double_t y_raw = (ct + clk[cobo] - pp.y0)*pp.vd;
     hptr_array[HistId(cobo+1)]->Fill(clk[cobo], y_raw - y_rk);
-    if(g_cobo_ok && g_cobo[cobo].ok){
-      const Double_t y_corr = (ct + PhaseShift(g_cobo[cobo], clk[cobo])
-                               - pp.y0)*pp.vd;
-      hptr_array[HistId(cobo+11)]->Fill(clk[cobo], y_corr - y_rk);
-      hptr_array[resy_id]->Fill(h.layer, y_corr - y_rk);
-    } else {
-      hptr_array[resy_id]->Fill(h.layer, y_raw - y_rk);
-    }
+    hptr_array[resy_id]->Fill(h.layer, y_raw - y_rk);
   }
 }
 
