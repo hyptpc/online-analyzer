@@ -353,9 +353,9 @@ void
 UpdateT2Text(TText* text, const TH1* h)
 {
   if(!text || !h) return;
-  const Double_t n_both = h->GetBinContent(4);
-  const Double_t n_t2   = h->GetBinContent(5);
-  text->SetTitle(Form("eff. %.3f", n_both > 0. ? n_t2/n_both : 0.));
+  const Double_t n_trk = h->GetBinContent(1);
+  const Double_t n_inbox   = h->GetBinContent(2);
+  text->SetTitle(Form("eff. %.3f", n_trk > 0. ? n_inbox/n_trk : 0.));
 }
 
 // z of a DCGEO entry in the HypTPC local frame, NaN if missing

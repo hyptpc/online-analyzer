@@ -1815,8 +1815,8 @@ Beam( void )
       // behind T2 (k18::Fill), updated every event
       if(auto text = k18::T2CountText(r == 0 ? kPi : kKaon))
         text->Draw();
-      if(auto text = k18::T2SegText(r == 0 ? kPi : kKaon))
-        text->Draw();
+      //if(auto text = k18::T2SegText(r == 0 ? kPi : kKaon))
+      //  text->Draw();
     }
   }
   return c1;
